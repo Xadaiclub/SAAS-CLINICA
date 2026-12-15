@@ -23,7 +23,19 @@ function inicializar(): NodePgDatabase<typeof schema> {
   const globalForDb = globalThis as typeof globalThis & {
     __prontuPgPool?: Pool;
   };
-  _pool = globalForDb.__prontuPgPool ?? new Pool({ connectionString: databaseUrl });
+  _pool =
+    globalForDb.__prontuPgPool ??
+    new Pool({
+      connectionString: databaseUrl,
+      // Cold connect no edge pode HANGAR (workerd cancela com "hung" — ver
+      // observability 2026-12-15). Timeout converte o hang em erro limpo
+      // (a ação devolve mensagem amigável e o usuário retenta).
+      connectionTimeoutMillis: 10000,
+      // Pool enxuto por isolate: cada isolate do edge mantém conexões próprias.
+      max: 3,
+      idleTimeoutMillis: 30000,
+      keepAlive: true,
+    });
   if (process.env.NODE_ENV !== "production") {
     globalForDb.__prontuPgPool = _pool;
   }
