@@ -21,7 +21,13 @@ export async function GET(request: Request) {
 
   const claims = await lerTokenSessao(bruto);
 
-  let base = { usuarios: 0, pacientes: 0, agendamentos: 0, erro: null as string | null };
+  let base = {
+    usuarios: 0,
+    pacientes: 0,
+    agendamentos: 0,
+    erro: null as string | null,
+    causa: null as string | null,
+  };
   try {
     const [usuarios] = await db.select({ total: count() }).from(usuariosPerfis);
     const [pacientesTotal] = await db.select({ total: count() }).from(pacientes);
@@ -33,9 +39,23 @@ export async function GET(request: Request) {
       pacientes: Number(pacientesTotal?.total ?? 0),
       agendamentos: Number(agendamentosTotal?.total ?? 0),
       erro: null,
+      causa: null,
     };
   } catch (erro) {
-    base = { ...base, erro: erro instanceof Error ? erro.message : "erro no banco" };
+    // Drizzle embrulha a falha ("Failed query: …") — o motivo real do pg fica
+    // na `cause`. Sem ele, o diagnóstico não diz se é rede, TLS ou senha.
+    const causa = (erro as { cause?: unknown })?.cause;
+    const mensagemCausa =
+      causa instanceof Error
+        ? causa.message
+        : causa != null
+          ? String(causa)
+          : null;
+    base = {
+      ...base,
+      erro: erro instanceof Error ? erro.message : "erro no banco",
+      causa: mensagemCausa,
+    };
   }
 
   return NextResponse.json(
