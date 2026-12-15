@@ -1,6 +1,8 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+
 import * as schema from "./schema";
 
 /**
@@ -12,9 +14,26 @@ import * as schema from "./schema";
 let _pool: Pool | null = null;
 let _db: NodePgDatabase<typeof schema> | null = null;
 
+/**
+ * No Workers, o binding HYPERDRIVE mantém as conexões com o Supabase sempre
+ * quentes na rede do Cloudflare (elimina o cold connect TCP que hangava).
+ * Fora do Workers (build/local/Node), cai no DATABASE_URL do processo.
+ */
+function connectionString(): string {
+  try {
+    const { env } = getCloudflareContext();
+    const hyperdrive = (env as { HYPERDRIVE?: { connectionString?: string } })
+      .HYPERDRIVE;
+    if (hyperdrive?.connectionString) return hyperdrive.connectionString;
+  } catch {
+    // Fora de um request do Workers — segue para o env do processo.
+  }
+  return process.env.DATABASE_URL ?? "";
+}
+
 function inicializar(): NodePgDatabase<typeof schema> {
   if (_db) return _db;
-  const databaseUrl = process.env.DATABASE_URL;
+  const databaseUrl = connectionString();
   if (!databaseUrl) {
     throw new Error(
       "DATABASE_URL is required — defina a connection string do banco no ambiente de execução.",
