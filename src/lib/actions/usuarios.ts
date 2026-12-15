@@ -44,6 +44,9 @@ export async function criarUsuario(
   if (!unidadeId && perfil !== "admin_rede") {
     return erro("Escolha a unidade em que essa pessoa vai trabalhar.");
   }
+  if (perfil === "medico" && !unidadeId) {
+    return erro("Escolha a unidade em que o profissional vai trabalhar.");
+  }
 
   const [existente] = await db
     .select({ id: usuariosPerfis.id })
@@ -52,35 +55,43 @@ export async function criarUsuario(
     .limit(1);
   if (existente) return erro("Já existe uma conta com este e-mail.");
 
-  let profissionalId: string | null = null;
-  if (perfil === "medico") {
-    const [novoProfissional] = await db
-      .insert(profissionais)
+  // Atômico: profissional e usuário nascem juntos — sem isso, um falha
+  // isolada deixava médico SEM vínculo de profissional (500 em /pacientes).
+  const novoUsuario = await db.transaction(async (tx) => {
+    let profissionalId: string | null = null;
+    if (perfil === "medico") {
+      const [novoProfissional] = await tx
+        .insert(profissionais)
+        .values({
+          redeId: sessao.redeId,
+          // O guard acima garante unidadeId para médico; o cast é seguro e
+          // necessário porque o estreitamento não atravessa esta closure.
+          unidadeId: unidadeId as string,
+          nome,
+          especialidade: campo(formData, "especialidade") || "Clínico geral",
+          conselhoRegistro: opcional(formData, "conselho"),
+          telefone: opcional(formData, "telefone"),
+        })
+        .returning({ id: profissionais.id });
+      profissionalId = novoProfissional?.id ?? null;
+    }
+
+    const [usuario] = await tx
+      .insert(usuariosPerfis)
       .values({
         redeId: sessao.redeId,
-        unidadeId: unidadeId ?? (sessao.unidadeId ?? ""),
+        unidadeId: unidadeId ?? null,
+        profissionalId,
         nome,
-        especialidade: campo(formData, "especialidade") || "Clínico geral",
-        conselhoRegistro: opcional(formData, "conselho"),
+        email,
+        perfil,
+        status: "convite_pendente",
         telefone: opcional(formData, "telefone"),
       })
-      .returning({ id: profissionais.id });
-    profissionalId = novoProfissional?.id ?? null;
-  }
+      .returning({ id: usuariosPerfis.id });
 
-  const [novoUsuario] = await db
-    .insert(usuariosPerfis)
-    .values({
-      redeId: sessao.redeId,
-      unidadeId: unidadeId ?? null,
-      profissionalId,
-      nome,
-      email,
-      perfil,
-      status: "convite_pendente",
-      telefone: opcional(formData, "telefone"),
-    })
-    .returning({ id: usuariosPerfis.id });
+    return usuario;
+  });
 
   const token = await gerarTokenParaUsuario(novoUsuario.id);
   const link = token ? linkDefinirSenha(token) : null;

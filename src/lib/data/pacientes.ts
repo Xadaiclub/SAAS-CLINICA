@@ -31,15 +31,18 @@ export async function buscarPacientes(
     filtros.push(eq(pacientes.unidadeId, sessao.unidadeId));
   }
 
-  // LGPD: o profissional vê só os pacientes que atende.
+  // LGPD: o profissional vê só os pacientes que atende. Sem vínculo de
+  // profissional no cadastro → vê NINGUÉM (e nunca "" como uuid, que derruba
+  // a query com "invalid input syntax for type uuid").
   if (sessao.perfil === "medico") {
+    if (!sessao.profissionalId) return [];
     filtros.push(
       inArray(
         pacientes.id,
         db
           .select({ id: agendamentos.pacienteId })
           .from(agendamentos)
-          .where(eq(agendamentos.profissionalId, sessao.profissionalId ?? "")),
+          .where(eq(agendamentos.profissionalId, sessao.profissionalId)),
       ),
     );
   }
