@@ -61,8 +61,8 @@ const BUCKET = process.env.SUPABASE_BUCKET ?? "anexos-prontu";
 const TIMEOUT_MS = 30000;
 
 function credenciaisSupabase(): { url: string; chave: string } | null {
-  const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
-  const chave = process.env.SUPABASE_SECRET_KEY;
+  const url = process.env.SUPABASE_URL?.trim().replace(/\/$/, "");
+  const chave = process.env.SUPABASE_SECRET_KEY?.trim();
   if (!url || !chave) return null;
   return { url, chave };
 }
