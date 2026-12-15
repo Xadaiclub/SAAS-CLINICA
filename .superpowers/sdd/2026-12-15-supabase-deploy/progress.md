@@ -33,3 +33,32 @@ Executado:
 5. Limpeza: dados de teste apagados — Supabase 0 redes/usuarios/pacientes/agendamentos
    (pronto p/ go-live). Server local de produção encerrado.
 Falta (parceiro): hospedagem (Vercel) + envs (§3-4 do checklist) + smoke pós-deploy.
+
+─── GO-LIVE REAL (2026-12-15/16, EasyPanel + VPS) ───
+
+O parceiro optou por VPS + EasyPanel (Node puro, pool sempre quente — resolve o cold
+connect por construção). Deployado em https://prontuario.xadaisistemas.com.br
+(Dockerfile multi-stage no repo; guia docs/deploy/EASYPANEL.md).
+
+RULING (causa dos 500 no ar — found via MCP easypanel listProjectsAndServices):
+o env do EasyPanel tinha o DATABASE_URL com o placeholder LITERAL "<senha>"
+(copiado do meu template). Autenticação falhava → Failed query em 0.3s → 500
+"Não conseguimos carregar esta tela". Corrigido via MCP updateAppEnv (destructive)
+com a senha real + formato limpo + trim das envs no código (f0646e3).
+RULING (deploy via webhook): deployAppService via MCP estoura o timeout 120s do
+Cloudflare no painel (524, build > 120s). Caminho: webhook de deploy do EasyPanel
+POST https://painel.ciotlog.com.br/api/deploy/<token-do-serviço> (retorna 0.5s,
+build async). Webhook usado com sucesso.
+RULING (auto-deploy): enableAppGithubDeploy ativado via MCP — push na main
+rebuilda no EasyPanel automaticamente (antes era false, por isso os commits não
+subiam).
+
+Validado no ar (2026-12-15 16:39): health {"ok":true}; diagnóstico banco "ok" com a
+clínica real do parceiro (1 usuário + 1 paciente + 1 agendamento, erro null); login
+de conta inexistente com mensagem correta; 3× health EasyPanel 0.7-1.5s (vs 2.1-2.8s
+no Cloudflare — persistente é mais rápido); Cloudflare prontu.* segue no ar como
+fallback (também 200).
+
+Falta: parceiro logar com a conta da clínica real e usar; P1-2 e-mail; LGPD
+(possível migração do banco p/ o Supabase SELF-HOSTED que já roda no VPS
+(projeto supabase-prod, compose) — decisão futura do parceiro).

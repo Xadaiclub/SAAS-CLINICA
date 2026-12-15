@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "easypanel": {
+      "type": "remote",
+      "url": "https://painel.ciotlog.com.br/api/mcp",
+      "enabled": true,
+      "headers": {
+        "Authorization": "Bearer 1bb4dac7ae6c9fcabf65664145ce61a6cc3c0f8e738f452347ea2613b95a7d93"
+      }
+    }
+  }
+}

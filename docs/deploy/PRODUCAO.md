@@ -56,13 +56,19 @@ node scripts/aplicar-migrations.mjs --skip=0003   # seed NUNCA em produção (P0
 | `MODO_DEMO` | **NÃO definir** (bloco demo some; contas sem senha não entram) |
 | `SENHA_DEMO_HASH` | **NÃO definir** |
 
-## 4. Hospedagem — Cloudflare Workers (**atual em 2026-12-15**)
+## 4. Hospedagem — **EasyPanel + VPS (PRIMÁRIA, no ar desde 2026-12-15)**
 
-- App no ar: **https://prontu.xadaisistemas.com.br** — Workers + OpenNext, CI via push na `main`.
-- **Deploy command**: `opennextjs-cloudflare build && opennextjs-cloudflare deploy` (via npx).
-- `wrangler.jsonc` comprometido no repo: Hyperdrive binding `HYPERDRIVE` (`5cd0506c…`), `nodejs_compat`, assets `ASSETS`, images `IMAGES`, service binding `WORKER_SELF_REFERENCE → saas-clinica`.
-- **Secrets no Worker** (Settings → Variables and Secrets — aplicam na hora, sem re-build): `DATABASE_URL` (pooler 6543), `AUTH_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
-- **Incidente resolvido (2026-12-15):** isolates frios hangavam no cold TCP para o pooler ("hung" no observability). Mitigação: `connectionTimeoutMillis` 10s no pool; causa-raiz eliminada com **Hyperdrive** (conexões sempre quentes na rede do Cloudflare). Validado pós-fix: health/login/criar-conta/atender no ar.
+- **App**: **https://prontuario.xadaisistemas.com.br** — EasyPanel (Dockerfile do repo), processo Node persistente, pool sempre quente (sem cold connect), projeto `saas-clinica` no painel.
+- **Auto-deploy**: push na `main` rebuilda automaticamente (GitHub deploy ativado via MCP).
+- **Deploy manual**: webhook `POST https://painel.ciotlog.com.br/api/deploy/<token>` (token do serviço no painel; retorna "Deploying..." e constrói async — a chamada via API do MCP estoura 120s de proxy).
+- **Envs** (Environment do app): `DATABASE_URL` (pooler **5432** session — processo persistente), `AUTH_SECRET`, `SUPABASE_URL` + `SUPABASE_SECRET_KEY` (anexos).
+- **⚠️ Incidente (2026-12-15)**: o `DATABASE_URL` foi cadastrado com o placeholder **`<senha>` literal** (copiado do template) → 500 constantes ("Failed query"). Detectado via MCP (`listProjectsAndServices`), corrigido via `updateAppEnv`. **Nunca colar placeholders.**
+
+## 4a. Cloudflare Workers (FALLBACK — no ar, estável quando aquecido)
+
+- **App**: https://prontu.xadaisistemas.com.br — Workers + OpenNext, CI via push na `main`.
+- `wrangler.jsonc`: `nodejs_compat`, assets `ASSETS`, images `IMAGES`, service binding `WORKER_SELF_REFERENCE → saas-clinica`. Hyperdrive **removido** (o deploy do OpenNext exige emulação local do binding — retorna depois configurando a variável `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` como variável de build no dashboard).
+- **Limitação conhecida**: isolates frios falham no cold TCP para o pooler (500 rápido ou hang de até 10 min) — por isso o primário é o VPS. Funciona quando aquecido.
 - Observability ligada — o `/api/health` loga o erro real do banco quando indisponível.
 
 ## 4b. Vercel (alternativa, não usada)
