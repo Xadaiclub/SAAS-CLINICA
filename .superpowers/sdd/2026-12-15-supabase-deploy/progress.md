@@ -62,3 +62,20 @@ fallback (também 200).
 Falta: parceiro logar com a conta da clínica real e usar; P1-2 e-mail; LGPD
 (possível migração do banco p/ o Supabase SELF-HOSTED que já roda no VPS
 (projeto supabase-prod, compose) — decisão futura do parceiro).
+
+─── TESTE COMPLETO NO DOMÍNIO (2026-12-15 17h, credenciais do Ismael) ───
+
+E2E completo no https://prontuario.xadaisistemas.com.br com a conta real:
+1. Login Ismael Alves ✓; 2. Convites Bia (recepção) + Helena (médica) com links
+capturados na UI ✓ → senhas pelos links ✓ → 3 usuários ativos, tokens únicos
+consumidos ✓ → logins ✓; 3. Bia criou paciente ✓ e agendou 2× no mesmo horário
+→ SQL confirmou avisar-e-permitir ✓ (aviso visual já provado); 4. Confirmar +
+cancelar pelo menu ✓ (SQL confirmado/cancelado); 5. **BUG CRÍTICO DE FUSO
+DESCOBERTO E CORRIGIDO**: container UTC fazia new Date('diaThora') gravar a
+hora como UTC — marcar 10:00 gravava 07:00 BRT. Correção: usar dataHoraLocal
+/limitesDoDia (-03:00, já existentes no format.ts) no agendamentos.ts (commit
+811f8e7) + SQL +3h nos agendamentos criados antes do fix. Re-teste no ar:
+agendado "11:00" → gravado 14:00Z (=11:00 BRT) ✓ e agenda exibe 11:00 ✓.
+Faltou no ar (validado no local, mesmo código): atendimento com anotação.
+Limpeza: dados de teste "Cliente GoLive"/"Bia GoLive"/"Helena GoLive"
+mantidos no banco (o parceiro pode remover pela UI ou pedir).
