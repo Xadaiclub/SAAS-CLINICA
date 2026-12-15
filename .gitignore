@@ -12,6 +12,11 @@ out/
 .playwright-mcp/
 *.log
 
+# Cloudflare Workers (OpenNext)
+.open-next/
+.wrangler/
+.dev.vars
+
 # Sistema
 Thumbs.db
 Desktop.ini
