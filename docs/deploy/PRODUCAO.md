@@ -48,19 +48,28 @@ node scripts/aplicar-migrations.mjs --skip=0003   # seed NUNCA em produção (P0
 
 | Chave | Valor |
 |---|---|
-| `DATABASE_URL` | connection string do Supabase (pooler 6543 no Vercel) |
+| `DATABASE_URL` | connection string do Supabase (pooler 6543 no serverless) |
 | `AUTH_SECRET` | segredo forte — `openssl rand -base64 32` (**obrigatório**: sem ele o app recusa subir em produção) |
+| `SUPABASE_URL` | `https://wqknikvlembarleqgcog.supabase.co` (**obrigatória para os anexos** — sem ela os anexos usam FS local e falham em serverless) |
+| `SUPABASE_SECRET_KEY` | a `sb_secret_…` do projeto (**obrigatória para os anexos** — server-side apenas, nunca no browser) |
+| `SUPABASE_BUCKET` | opcional (default `anexos-prontu`, criado automaticamente) |
 | `MODO_DEMO` | **NÃO definir** (bloco demo some; contas sem senha não entram) |
 | `SENHA_DEMO_HASH` | **NÃO definir** |
-| `NEXT_PUBLIC_*`/`SUPABASE_*` | só se/ quando usar Storage (P1-1) |
 
-## 4. Hospedagem (Vercel ou similar)
+## 4. Hospedagem — Cloudflare Workers (**atual em 2026-12-15**)
 
-1. Importar o repo; **Build Command** `npm run build` (já usa `--webpack`), Install default.
-2. Configurar as envs da §3 em *Production*.
-3. Domínio + TLS (o cookie já liga `Secure`/`Partitioned` quando `x-forwarded-proto` é https).
-4. **Não subir com dados de teste**: banco novo do Supabase nasce vazio (seed NÃO roda sem
-   MODO_DEMO — validado).
+- App no ar: **https://prontu.xadaisistemas.com.br** — Workers + OpenNext, CI via push na `main`.
+- **Deploy command**: `opennextjs-cloudflare build && opennextjs-cloudflare deploy` (via npx).
+- `wrangler.jsonc` comprometido no repo: Hyperdrive binding `HYPERDRIVE` (`5cd0506c…`), `nodejs_compat`, assets `ASSETS`, images `IMAGES`, service binding `WORKER_SELF_REFERENCE → saas-clinica`.
+- **Secrets no Worker** (Settings → Variables and Secrets — aplicam na hora, sem re-build): `DATABASE_URL` (pooler 6543), `AUTH_SECRET`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+- **Incidente resolvido (2026-12-15):** isolates frios hangavam no cold TCP para o pooler ("hung" no observability). Mitigação: `connectionTimeoutMillis` 10s no pool; causa-raiz eliminada com **Hyperdrive** (conexões sempre quentes na rede do Cloudflare). Validado pós-fix: health/login/criar-conta/atender no ar.
+- Observability ligada — o `/api/health` loga o erro real do banco quando indisponível.
+
+## 4b. Vercel (alternativa, não usada)
+
+1. Importar o repo; Build `npm run build`; as mesmas envs da §3 (com `DATABASE_URL` pooler 6543).
+2. Domínio + TLS (o cookie já liga `Secure`/`Partitioned` quando `x-forwarded-proto` é https).
+3. **Não subir com dados de teste**: banco novo do Supabase nasce vazio (seed NÃO roda sem MODO_DEMO — validado).
 
 ## 5. Smoke pós-deploy (o mesmo E2E validado localmente em 2026-12-02)
 

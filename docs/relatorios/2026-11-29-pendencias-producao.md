@@ -51,8 +51,10 @@
 
 ## 3. Pendências — ALTAS (subir com plano imediato)
 
-### P1-1. Anexos em filesystem 🔸
-- `ANEXOS_DIR` local quebra em deploy serverless (decisão consciente, spec §8). Migrar para Supabase Storage + mover arquivos existentes.
+### P1-1. Anexos em filesystem 🔸 → **RESOLVIDA (2026-12-15)**
+- **Migrada para Supabase Storage**: bucket **privado** `anexos-prontu` (auto-criado, idempotente), operações 100% server-side com a secret key via REST/fetch (portável ao edge), download continua pela rota autenticada (sem URL assinada — o app é a única barreira). Caminho no bucket espelha o tenant: `<redeId>/<pacienteId>/<anexoId>.<ext>`.
+- E2E provado: upload (objeto no bucket ✓), download pelo autor (200 pdf ✓), isolamento (outra unidade → 404 ✓), exclusão (row + objeto removidos ✓). **Nota de implantação:** DELETE usa a rota de administração do Storage (`/object/{bucket}/{path}`); a `/authenticated/` é só leitura.
+- Env no runtime: `SUPABASE_URL` + `SUPABASE_SECRET_KEY` (sem elas cai no FS local → falha em serverless). Fallback FS mantido para dev.
 
 ### P1-2. E-mail/WhatsApp não existem 🔸
 - `avisosEmail`/`avisosWhatsapp` são flags sem consumidor; convite de usuário, confirmação e lembrete de consulta dependem de um provedor (Resend/SES/Twilio).
