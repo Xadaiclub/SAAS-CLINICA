@@ -46,7 +46,9 @@ export async function GET(request: Request) {
       cookieValido: Boolean(claims),
       perfil: claims?.perfil ?? null,
       httpsDetectado: (request.headers.get("x-forwarded-proto") ?? "") || "não informado",
-      modoSenha: process.env.SENHA_DEMO_HASH ? "hash" : "qualquer senha (4+ letras)",
+      modoSenha: process.env.SENHA_DEMO_HASH
+        ? "hash compartilhado (MODO_DEMO)"
+        : "senha própria por usuário",
       agora: new Date().toISOString(),
     },
     { headers: { "Cache-Control": "no-store" } },
