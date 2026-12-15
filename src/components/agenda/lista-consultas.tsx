@@ -47,7 +47,7 @@ export function ListaConsultas({
   horarioApos?: boolean;
 }) {
   const roteador = useRouter();
-  const [pendenteId, iniciarTransicao] = useTransition();
+  const [pendente, iniciarTransicao] = useTransition();
 
   const visiveis = limite ? itens.slice(0, limite) : itens;
 
@@ -141,20 +141,20 @@ export function ListaConsultas({
                     <button
                       type="button"
                       onClick={() => executar(item.id, "confirmar")}
-                      disabled={pendenteId !== null}
+                      disabled={pendente}
                       className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control px-3 text-sm outline-offset-0 focus:bg-muted focus:outline-none [&_svg]:size-4 [&_svg]:text-muted-foreground"
                     >
-                      {pendenteId === item.id ? "Confirmando…" : "Confirmar presença"}
+                      {pendente ? "Confirmando…" : "Confirmar presença"}
                     </button>
                   ) : null}
                   {item.status !== "cancelado" && item.status !== "atendido" ? (
                     <button
                       type="button"
                       onClick={() => executar(item.id, "cancelar")}
-                      disabled={pendenteId !== null}
+                      disabled={pendente}
                       className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control px-3 text-sm text-destructive outline-offset-0 focus:bg-muted focus:outline-none"
                     >
-                      {pendenteId === item.id ? "Cancelando…" : "Cancelar consulta"}
+                      {pendente ? "Cancelando…" : "Cancelar consulta"}
                     </button>
                   ) : null}
                 </DropdownConteudo>
