@@ -1,0 +1,17 @@
+# Segredos e ambiente local — NUNCA versionar
+.env
+.env.*
+!.env.example
+
+# Dependências e build
+node_modules/
+.next/
+out/
+
+# Artefatos de teste/agentes
+.playwright-mcp/
+*.log
+
+# Sistema
+Thumbs.db
+Desktop.ini
