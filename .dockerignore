@@ -1,0 +1,15 @@
+node_modules
+.next
+.open-next
+.git
+.gitignore
+.playwright-mcp
+.anexos
+.dev.vars
+.env
+.env.*
+docs
+.superpowers
+*.log
+Dockerfile
+.dockerignore
