@@ -8,6 +8,7 @@ import { agendamentos, pacientes } from "@/db/schema";
 import { campo, erro, numero, ok, opcional } from "@/lib/actions/helpers";
 import type { EstadoAcao } from "@/components/ui/form-dialog";
 import { autorizarAcao } from "@/lib/auth/server";
+import type { Sessao } from "@/lib/auth/server";
 import { dataHoraLocal, limitesDoDia } from "@/lib/format";
 
 function revalidar() {
@@ -131,6 +132,20 @@ async function mudarStatus(
   const id = campo(formData, "agendamentoId");
   if (!id) return erro("Não identificamos a consulta. Recarregue a página.");
 
+  await mudarStatusPorId(sessao, id, proximo);
+  return ok(
+    proximo === "confirmado"
+      ? "Consulta confirmada com o paciente."
+      : "Consulta cancelada. O horário já está livre.",
+  );
+}
+
+/** Núcleo compartilhado pelas duas formas de chamada (form e programática). */
+async function mudarStatusPorId(
+  sessao: Sessao,
+  id: string,
+  proximo: "confirmado" | "cancelado",
+): Promise<void> {
   await db
     .update(agendamentos)
     .set({ status: proximo })
@@ -145,11 +160,25 @@ async function mudarStatus(
     );
 
   revalidar();
-  return ok(
-    proximo === "confirmado"
-      ? "Consulta confirmada com o paciente."
-      : "Consulta cancelada. O horário já está livre.",
-  );
+}
+
+/**
+ * Chamada PROGRAMÁTICA do cliente (menu de contexto da agenda). O submit de
+ * form dentro do dropdown do Radix morre quando o menu desmonta no clique
+ * (race ponteiro×submit) — chamar a action direto é à prova disso.
+ */
+export async function confirmarPresenca(agendamentoId: string): Promise<void> {
+  const autorizacao = await autorizarAcao("agenda.confirmar");
+  if (!autorizacao.ok) throw new Error(autorizacao.erro);
+  await mudarStatusPorId(autorizacao.sessao, agendamentoId, "confirmado");
+}
+
+export async function cancelarConsultaMarcada(
+  agendamentoId: string,
+): Promise<void> {
+  const autorizacao = await autorizarAcao("agenda.confirmar");
+  if (!autorizacao.ok) throw new Error(autorizacao.erro);
+  await mudarStatusPorId(autorizacao.sessao, agendamentoId, "cancelado");
 }
 
 export async function confirmarAgendamento(

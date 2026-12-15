@@ -1,9 +1,14 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MoreHorizontal, Phone } from "lucide-react";
+import { useTransition } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { EstadoVazio } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import {
   Dropdown,
   DropdownConteudo,
@@ -14,8 +19,8 @@ import {
 import { horaCurta } from "@/lib/format";
 import type { AgendamentoDetalhe } from "@/lib/data/agenda";
 import {
-  cancelarConsulta,
-  confirmarConsulta,
+  cancelarConsultaMarcada,
+  confirmarPresenca,
 } from "@/lib/actions/agendamentos";
 
 const tomStatus: Record<string, "neutro" | "sucesso" | "alerta" | "erro" | "destaque"> = {
@@ -41,7 +46,38 @@ export function ListaConsultas({
   limite?: number;
   horarioApos?: boolean;
 }) {
+  const roteador = useRouter();
+  const [pendenteId, iniciarTransicao] = useTransition();
+
   const visiveis = limite ? itens.slice(0, limite) : itens;
+
+  /**
+   * Action chamada PROGRAMATICAMENTE (startTransition): o submit de form
+   * dentro do dropdown do Radix morre na corrida entre o desmonte do menu
+   * e o envio da action — com a chamada direta, o clique de verdade sempre
+   * dispara. Feedback via toast + refresh da lista.
+   */
+  function executar(id: string, acao: "confirmar" | "cancelar") {
+    iniciarTransicao(async () => {
+      try {
+        if (acao === "confirmar") {
+          await confirmarPresenca(id);
+          toast("Consulta confirmada com o paciente.", "sucesso");
+        } else {
+          await cancelarConsultaMarcada(id);
+          toast("Consulta cancelada. O horário já está livre.", "sucesso");
+        }
+        roteador.refresh();
+      } catch (falha) {
+        toast(
+          falha instanceof Error
+            ? falha.message
+            : "Não foi possível atualizar a consulta.",
+          "erro",
+        );
+      }
+    });
+  }
 
   if (visiveis.length === 0) {
     return <EstadoVazio titulo={vazioTitulo} descricao={vazioDescricao} />;
@@ -102,22 +138,24 @@ export function ListaConsultas({
                   </DropdownItem>
                   <DropdownSeparador />
                   {item.status === "agendado" ? (
-                    <form action={confirmarConsulta}>
-                      <input type="hidden" name="agendamentoId" value={item.id} />
-                      <DropdownItem asChild>
-                        <button type="submit">Confirmar presença</button>
-                      </DropdownItem>
-                    </form>
+                    <button
+                      type="button"
+                      onClick={() => executar(item.id, "confirmar")}
+                      disabled={pendenteId !== null}
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control px-3 text-sm outline-offset-0 focus:bg-muted focus:outline-none [&_svg]:size-4 [&_svg]:text-muted-foreground"
+                    >
+                      {pendenteId === item.id ? "Confirmando…" : "Confirmar presença"}
+                    </button>
                   ) : null}
                   {item.status !== "cancelado" && item.status !== "atendido" ? (
-                    <form action={cancelarConsulta}>
-                      <input type="hidden" name="agendamentoId" value={item.id} />
-                      <DropdownItem asChild>
-                        <button type="submit" className="text-destructive">
-                          Cancelar consulta
-                        </button>
-                      </DropdownItem>
-                    </form>
+                    <button
+                      type="button"
+                      onClick={() => executar(item.id, "cancelar")}
+                      disabled={pendenteId !== null}
+                      className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-control px-3 text-sm text-destructive outline-offset-0 focus:bg-muted focus:outline-none"
+                    >
+                      {pendenteId === item.id ? "Cancelando…" : "Cancelar consulta"}
+                    </button>
                   ) : null}
                 </DropdownConteudo>
               </Dropdown>
@@ -139,5 +177,3 @@ function rotuloStatus(status: string): string {
   };
   return mapa[status] ?? status;
 }
-
-
