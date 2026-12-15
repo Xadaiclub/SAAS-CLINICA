@@ -8,6 +8,7 @@ import { agendamentos, pacientes } from "@/db/schema";
 import { campo, erro, numero, ok, opcional } from "@/lib/actions/helpers";
 import type { EstadoAcao } from "@/components/ui/form-dialog";
 import { autorizarAcao } from "@/lib/auth/server";
+import { dataHoraLocal, limitesDoDia } from "@/lib/format";
 
 function revalidar() {
   revalidatePath("/agenda");
@@ -36,7 +37,7 @@ export async function criarAgendamento(
   if (!profissionalId) return erro("Escolha o profissional.");
   if (!dia || !hora) return erro("Informe a data e a hora da consulta.");
 
-  const iniciaEm = new Date(`${dia}T${hora}:00`);
+  const iniciaEm = dataHoraLocal(dia, hora);
   if (Number.isNaN(iniciaEm.getTime())) {
     return erro("Data ou hora inválida. Confira os campos e tente de novo.");
   }
@@ -61,6 +62,7 @@ export async function criarAgendamento(
   const duracao = numero(formData, "duracao", 30);
   const novoInicio = iniciaEm;
   const novoFim = new Date(iniciaEm.getTime() + duracao * 60 * 1000);
+  const { inicio: diaInicio, fim: diaFim } = limitesDoDia(dia);
   const noMesmoDia = await db
     .select({
       iniciaEm: agendamentos.iniciaEm,
@@ -72,8 +74,8 @@ export async function criarAgendamento(
         eq(agendamentos.profissionalId, profissionalId),
         eq(agendamentos.redeId, sessao.redeId),
         sql`${agendamentos.status} <> 'cancelado'`,
-        gte(agendamentos.iniciaEm, new Date(`${dia}T00:00:00`)),
-        lt(agendamentos.iniciaEm, new Date(`${dia}T23:59:59.999`)),
+        gte(agendamentos.iniciaEm, diaInicio),
+        lt(agendamentos.iniciaEm, diaFim),
       ),
     );
   const conflito = noMesmoDia.find((c) => {
